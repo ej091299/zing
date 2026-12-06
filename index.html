@@ -55,6 +55,10 @@ button{font-family:inherit;-webkit-tap-highlight-color:transparent}
 .resume{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;color:#16201b;border-radius:14px;padding:12px 14px;margin-top:12px}
 .resume b{font:400 20px/1 'Alfa Slab One',Georgia,serif;color:#0f5a40}
 .resume small{display:block;color:#56635c;font-size:13px}
+.invp{border:2px solid var(--gold)}
+.invp h2 span{color:var(--gold)}
+.ghost.light{color:var(--dim)}
+.diag{font-size:12px;color:rgba(245,241,232,.5);margin-top:6px}
 .how{font-size:14px;color:var(--dim);padding-left:20px;margin:0}
 .how li{margin:5px 0}
 /* lobby */
@@ -135,7 +139,7 @@ button{font-family:inherit;-webkit-tap-highlight-color:transparent}
 .deck b{color:var(--txt);font-weight:700}
 .dslot{width:26px;height:36px;border:1.5px dashed rgba(255,255,255,.35);border-radius:4px}
 .chip{font:700 13px Figtree,sans-serif;color:#2a1d00;background:var(--gold);border:0;border-radius:99px;padding:0 12px;min-height:32px;cursor:pointer}
-.pile{--pw:clamp(64px,min(21vw,15svh),112px);--k:1;position:relative;width:calc(var(--pw) * (1 + .2 * (var(--k) - 1)));height:calc(var(--pw) * 1.4)}
+.pile{--pw:clamp(64px,21vw,112px);--k:1;position:relative;width:calc(var(--pw) * (1 + .2 * (var(--k) - 1)));height:calc(var(--pw) * 1.4)}
 .pile .card{--cw:var(--pw);position:absolute;left:0;top:0;transform:translateX(calc(var(--i) * var(--pw) * .2)) rotate(calc(var(--rot) * 1deg));transition:box-shadow .2s}
 .pile .card.enter{animation:fly .4s cubic-bezier(.2,.8,.2,1)}
 @keyframes fly{from{transform:translate(var(--fx),var(--fy)) rotate(calc(var(--rot) * 1deg - 24deg)) scale(.92);opacity:.3}}
@@ -160,7 +164,8 @@ button{font-family:inherit;-webkit-tap-highlight-color:transparent}
 .hand button.sending{transform:translateY(-18px);opacity:.7}
 .hand button:focus-visible .card{outline:3px solid #fff;outline-offset:3px}
 .hand button:disabled{cursor:default}
-.hand .card{--cw:clamp(58px,min(19vw,13.5svh),100px)}
+.hand .card{--cw:clamp(58px,19vw,100px)}
+@supports (height:1svh){.pile{--pw:clamp(64px,min(21vw,15svh),112px)}.hand .card{--cw:clamp(58px,min(19vw,13.5svh),100px)}}
 .hand.wait .card{filter:brightness(.8)}
 .tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--gold);color:#2a1d00;font:800 11px/1 Figtree,sans-serif;padding:5px 8px;border-radius:99px;white-space:nowrap;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .tag.z{background:#ff5d5d;color:#fff}
@@ -217,7 +222,7 @@ button{font-family:inherit;-webkit-tap-highlight-color:transparent}
 <div class="banner" id="banner" hidden></div>
 
 <section id="wait" class="wait wrap" hidden>
-  <div><h1>Zing</h1><p id="waitMsg">Connecting…</p><button class="btn" data-a="leave">Back</button></div>
+  <div><h1>Zing</h1><p id="waitMsg">Connecting…</p><button class="btn" data-a="retry" id="retryBtn" hidden>Try again now</button> <button class="btn" data-a="leave">Back</button><p class="diag" id="diag"></p></div>
 </section>
 
 <section id="home" class="wrap">
@@ -227,18 +232,26 @@ button{font-family:inherit;-webkit-tap-highlight-color:transparent}
       <h1 class="big">Zing</h1>
       <p class="lede">The matching card game for 2 players or two teams of 2, played together from your phones. No accounts needed.</p>
     </div>
-    <div class="panel">
+    <div class="panel invp" id="invitePanel" hidden>
+      <h2>You’re invited to table <span id="invCode"></span></h2>
+      <p>Add your name and join. Your host needs Zing open on their screen.</p>
+      <label class="fl" for="invName">Your name</label>
+      <input class="in" id="invName" maxlength="16" autocomplete="nickname" placeholder="What should the table call you?">
+      <button class="go" data-a="joininv">Join table</button>
+      <button class="ghost light" data-a="nohash">Host my own table instead</button>
+    </div>
+    <div class="panel" id="hostPanel">
       <label class="fl" for="nameIn">Your name</label>
       <input class="in" id="nameIn" maxlength="16" autocomplete="nickname" placeholder="What should the table call you?">
       <button class="go" data-a="host">Host a table</button>
       <div id="resume"></div>
     </div>
-    <div class="panel">
+    <div class="panel" id="joinPanel">
       <h2>Join a table</h2>
       <p>Open the invite link from your host, or type their table code.</p>
       <form id="joinForm" class="joinrow"><input class="in" id="codeIn" maxlength="5" placeholder="Code" autocapitalize="characters" autocomplete="off" aria-label="Table code"><button class="btn2" type="submit">Join</button></form>
     </div>
-    <div class="panel">
+    <div class="panel" id="howPanel">
       <h2>How it works</h2>
       <ol class="how">
         <li>One person hosts. Their phone runs the game, so they keep this page open with the screen on.</li>
@@ -252,7 +265,7 @@ button{font-family:inherit;-webkit-tap-highlight-color:transparent}
 <section id="lobby" class="wrap" hidden>
   <div class="lob">
     <div class="lhead"><div><small>Table code</small><h1 class="code" id="lcode"></h1></div><button class="btn" data-a="leave" id="leaveBtn">Leave</button></div>
-    <div class="invite"><span class="lk" id="lklink"></span><button class="btn2" data-a="share">Share invite</button><p id="lstatus"></p></div>
+    <div class="invite"><span class="lk" id="lklink"></span><button class="btn2" data-a="share" id="shareBtn">Share invite</button><p id="lstatus"></p></div>
     <div class="row2"><label class="fl" for="lname">Playing as</label><input class="in" id="lname" maxlength="16" autocomplete="nickname"></div>
     <div class="seg" id="lmode"></div>
     <div class="teams">
@@ -313,6 +326,9 @@ const rk=id=>id.slice(0,-1),su=id=>id.slice(-1);
 const val=id=>id==='10D'?2:id==='2C'?1:['A','10','J','Q','K'].includes(rk(id))?1:0;
 const lbl=id=>CARD_RE.test(id||'')?rk(id)+SYM[su(id)]+VS:'?';
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]};
+const hashCode=()=>(location.hash||'').slice(1).toUpperCase();
 const rot=id=>((id.charCodeAt(0)*7+id.charCodeAt(id.length-1)*13)%11)-5;
 
 /* ---------------- game rules (run only on the host's device) ---------------- */
@@ -434,7 +450,7 @@ store.set('zing-pid',me.pid);
 let role=null;          // 'host' or 'client'
 let T=null;             // host only: the full table, hands included
 let V=null;             // what this device may see
-let code=null,peer=null,conn=null,net='idle',connStart=0,lastHost=0,reconT=null,botT=null,tickT=null,onlineSig='',hostFresh=false;
+let code=null,peer=null,conn=null,net='idle',connStart=0,lastHost=0,reconT=null,botT=null,tickT=null,onlineSig='',hostFresh=false,hostOpened=false,lastErr='',lastFix=0;
 const conns=new Map(),seen=new Map(),names=new Map();
 const ui={sheet:null,busy:null,busyT:null,takeUntil:0,holdUntil:0,lastN:null,animN:null,confirm:false};
 
@@ -443,14 +459,14 @@ function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeou
 const myName=()=>me.name||'Player';
 function needName(){
   if(me.name)return true;
-  const el=role&&!$('#lobby').hidden?$('#lname'):$('#nameIn');
+  const el=role&&!$('#lobby').hidden?$('#lname'):!$('#invitePanel').hidden?$('#invName'):$('#nameIn');
   el.focus();toast('Add your name first.');return false;
 }
 function setName(v){
   v=clean(v);
   if(!v||v===me.name)return;
   me.name=v;store.set('zing-name',v);
-  for(const id of ['#nameIn','#lname'])if(document.activeElement!==$(id))$(id).value=v;
+  for(const id of ['#nameIn','#lname','#invName'])if(document.activeElement!==$(id))$(id).value=v;
   if(role)send('name',{name:v});
 }
 function setHash(c){try{const h=c?'#'+c:'';if(location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h);}catch(e){}}
@@ -540,40 +556,49 @@ function hostMsg(c,d){
   if(!c.pid||conns.get(c.pid)!==c)return;
   seen.set(c.pid,Date.now());
   if(d.t==='ping'){try{c.send({t:'pong'});}catch(e){}return;}
-  if(d.t==='act'&&Object.hasOwn(H,d.a)&&H[d.a](c.pid,d.p&&typeof d.p==='object'?d.p:{}))changed();
+  if(d.t==='act'&&own(H,d.a)&&H[d.a](c.pid,d.p&&typeof d.p==='object'?d.p:{}))changed();
 }
-function openHostPeer(tries=0){
+function openHostPeer(){
   if(role!=='host')return;
-  if(typeof Peer==='undefined'){net='offline';render();return;}
+  if(typeof Peer==='undefined'){net='offline';lastErr='library';render();return;}
   net='connecting';render();
   let p;
-  try{p=new Peer(PREFIX+code,{debug:0});}catch(e){net='offline';render();return;}
+  try{p=new Peer(PREFIX+code,{debug:0,config:ICE});}catch(e){net='offline';lastErr='create';render();return;}
   peer=p;
-  p.on('open',()=>{if(peer===p){net='online';render();}});
+  p.on('open',()=>{if(peer!==p)return;hostOpened=true;net='online';lastErr='';render();});
   p.on('connection',c=>{
     c.on('data',d=>hostMsg(c,d));
     c.on('close',()=>{if(c.pid&&conns.get(c.pid)===c){conns.delete(c.pid);changed(false);}});
     c.on('error',()=>{});
   });
-  p.on('disconnected',()=>{if(peer!==p||p.destroyed)return;net='connecting';render();setTimeout(()=>{try{if(peer===p&&!p.destroyed&&p.disconnected)p.reconnect();}catch(e){}},2500);});
+  p.on('disconnected',()=>{if(peer!==p||p.destroyed)return;net='connecting';render();setTimeout(fixHostPeer,1500);});
   p.on('error',e=>{
     if(peer!==p)return;
-    if(e.type==='unavailable-id'){
+    lastErr=e.type||'error';
+    if(e.type==='peer-unavailable')return;
+    if(e.type==='unavailable-id'&&!hostOpened&&hostFresh&&!conns.size){
+      // brand-new code collided before anyone saw it live: pick another
       try{p.destroy();}catch(_){}
-      if(hostFresh&&tries<2&&T.status==='lobby'){code=newCode();T.code=code;setHash(code);changed();}
-      net='connecting';render();
-      setTimeout(()=>openHostPeer(tries+1),tries<2?800:5000);
-    }else if(e.type!=='peer-unavailable'){
-      net='offline';render();
-      setTimeout(()=>{try{if(peer===p&&!p.destroyed&&p.disconnected)p.reconnect();}catch(_){}},5000);
+      peer=null;code=newCode();T.code=code;setHash(code);changed();
+      setTimeout(openHostPeer,300);return;
     }
+    // otherwise keep this code: the service frees it within a minute, and the watchdog keeps retrying
+    net='connecting';render();
   });
+}
+// runs every few seconds and whenever the page comes back on screen
+function fixHostPeer(){
+  if(role!=='host'||!T)return;
+  if(Date.now()-lastFix<1200)return;
+  lastFix=Date.now();
+  if(!peer||peer.destroyed){openHostPeer();return;}
+  if(peer.disconnected){try{peer.reconnect();}catch(e){try{peer.destroy();}catch(_){}peer=null;}}
 }
 function newCode(){return Array.from({length:5},()=>CODECH[Math.floor(Math.random()*CODECH.length)]).join('');}
 function hostTable(saved){
   if(!needName())return;
   leaveNet();
-  role='host';hostFresh=!saved;
+  role='host';hostFresh=!saved;hostOpened=false;lastErr='';
   if(saved){T=saved;T.host=me.pid;code=T.code;const s=T.seats.find(x=>x&&x.pid===me.pid);if(s)s.name=myName();}
   else{code=newCode();T={code,host:me.pid,hostName:myName(),mode:4,status:'lobby',teams:['Gold','Blue'],seats:[{pid:me.pid,name:myName(),bot:false},null,null,null],game:null,v:1};}
   T.hostName=myName();
@@ -586,23 +611,32 @@ function hostTable(saved){
 function joinTable(c){
   if(!needName())return;
   leaveNet();
-  role='client';code=c;V=null;resetUi();setHash(c);keepAwake();
+  role='client';code=c;V=null;lastErr='';resetUi();setHash(c);keepAwake();
   if(typeof Peer==='undefined'){net='nolib';render();return;}
-  net='connecting';connStart=Date.now();render();
-  const p=new Peer({debug:0});
+  net='connecting';connStart=Date.now();
+  startClientPeer();
+  clearInterval(tickT);tickT=setInterval(clientTick,4000);
+  render();
+}
+function startClientPeer(){
+  if(role!=='client')return;
+  try{if(peer)peer.destroy();}catch(e){}
+  let p;
+  try{p=new Peer({debug:0,config:ICE});}catch(e){net='offline';lastErr='create';render();return;}
   peer=p;
   p.on('open',()=>{if(peer===p)connectHost();});
   p.on('disconnected',()=>{setTimeout(()=>{try{if(peer===p&&!p.destroyed&&p.disconnected)p.reconnect();}catch(e){}},2500);});
   p.on('error',e=>{
     if(peer!==p)return;
-    if(e.type==='peer-unavailable'){net=V?'lost':'nohost';render();retry(4000);}
-    else{net=V?'lost':'offline';render();retry(5000);}
+    lastErr=e.type||'error';
+    if(e.type==='peer-unavailable'){net=V?'lost':'nohost';render();retry(3000);}
+    else{net=V?'lost':'offline';render();retry(4000);}
   });
-  clearInterval(tickT);tickT=setInterval(clientTick,4000);
 }
 function connectHost(){
   reconT=null;
-  if(role!=='client'||!peer||peer.destroyed)return;
+  if(role!=='client')return;
+  if(!peer||peer.destroyed){startClientPeer();return;}
   if(peer.disconnected){try{peer.reconnect();}catch(e){}retry(3000);return;}
   if(!peer.open){retry(2000);return;}
   try{if(conn)conn.close();}catch(e){}
@@ -618,10 +652,11 @@ function clientTick(){
   if(role!=='client')return;
   if(conn&&conn.open){try{conn.send({t:'ping'});}catch(e){}}
   if(net==='online'&&Date.now()-lastHost>13000){net='lost';render();connectHost();}
-  else if(net==='connecting'&&Date.now()-connStart>15000){net=V?'lost':'stuck';render();connectHost();}
+  else if((net==='connecting'||net==='stuck')&&Date.now()-connStart>15000){net=V?'lost':'stuck';render();connectHost();}
+  else if(net!=='online'&&!reconT)connectHost();
 }
 function send(a,d={}){
-  if(role==='host'){if(Object.hasOwn(H,a)&&H[a](me.pid,d))changed();return true;}
+  if(role==='host'){if(own(H,a)&&H[a](me.pid,d))changed();return true;}
   if(role==='client'&&conn&&conn.open){try{conn.send({t:'act',a,p:d});return true;}catch(e){}}
   toast('Not connected to the host right now.');return false;
 }
@@ -692,7 +727,10 @@ function render(){
 }
 function renderHome(){
   if(document.activeElement!==$('#nameIn'))$('#nameIn').value=me.name;
-  const h=(location.hash||'').slice(1).toUpperCase();
+  if(document.activeElement!==$('#invName'))$('#invName').value=me.name;
+  const h=hashCode(),sv0=savedHost(),invited=CODE_RE.test(h)&&!(sv0&&sv0.T.code===h);
+  $('#invitePanel').hidden=!invited;$('#hostPanel').hidden=invited;$('#joinPanel').hidden=invited;$('#howPanel').hidden=invited;
+  $('#invCode').textContent=invited?h:'';
   if(CODE_RE.test(h)&&document.activeElement!==$('#codeIn')&&!$('#codeIn').value)$('#codeIn').value=h;
   const s=savedHost();
   $('#resume').innerHTML=s?`<div class="resume"><div><b>${esc(s.T.code)}</b><small>Your table from earlier${s.T.game?`, round ${s.T.game.round}`:''}</small></div><button class="btn2" data-a="resume">Reopen</button></div>`:'';
@@ -702,17 +740,22 @@ function savedHost(){
   return null;
 }
 function renderWait(){
-  const m={connecting:`Connecting to table ${code}…`,nohost:`Table ${code} isn’t open right now. Check the code, or ask your host to open their page. Still trying…`,
-    offline:'Can’t reach the connection service. Check your internet. Still trying…',stuck:`Still trying to reach table ${code}. If this keeps up, try switching between Wi-Fi and mobile data.`,
+  const m={connecting:`Connecting to table ${code}…`,
+    nohost:`Waiting for table ${code}. Your host needs the Zing page open on their screen. If they just switched apps, it can take up to a minute to come back. Still trying…`,
+    offline:'Can’t reach the connection service. Check your internet. Still trying…',
+    stuck:`Found table ${code} but can’t connect to it yet. If this keeps up, switch between Wi-Fi and mobile data on this phone. Still trying…`,
     nolib:'The game couldn’t load its connection library. Check your internet and reload the page.',lost:'Reconnecting to the host…'}[net]||'Connecting…';
   $('#waitMsg').textContent=m;
+  $('#retryBtn').hidden=net==='connecting'||net==='nolib';
+  $('#diag').textContent=lastErr?`Connection detail: ${lastErr}`:'';
 }
 function renderLobby(){
   const n=V.mode,ms=mySeat(),host=isHost();
   $('#lcode').textContent=V.code;
   $('#lklink').textContent=inviteLink();
   const ok=net==='online';
-  $('#lstatus').innerHTML=host?`<span class="status${ok?' ok':''}">${ok?'Open for friends':'Opening table…'}</span> Send the link or code. Friends need nothing but the link.`:`<span class="status${ok?' ok':''}">${ok?'Connected to '+esc(V.hostName||'the host'):'Reconnecting…'}</span>`;
+  $('#lstatus').innerHTML=host?`<span class="status${ok?' ok':''}">${ok?'Open for friends':(hostOpened?'Reconnecting… can take up to a minute':'Opening table…')}</span> ${ok?'Send the link or code. Friends need nothing but the link.':'Wait for the green dot before sending the invite.'}`:`<span class="status${ok?' ok':''}">${ok?'Connected to '+esc(V.hostName||'the host'):'Reconnecting…'}</span>`;
+  $('#shareBtn').disabled=host&&!ok;$('#shareBtn').textContent=host&&!ok?'Opening…':'Share invite';
   $('#leaveBtn').textContent=host?(ui.confirm?'Tap again to close':'Close table'):'Leave';
   if(document.activeElement!==$('#lname'))$('#lname').value=me.name;
   $('#lmode').innerHTML=[2,4].map(k=>`<button data-a="mode" data-n="${k}" class="${n===k?'on':''}">${k===2?'2 players':'4 players, 2 teams'}</button>`).join('');
@@ -728,7 +771,7 @@ function renderLobby(){
   $('#lwatch').textContent=V.watchers&&V.watchers.length?`Watching: ${V.watchers.join(', ')}`:'';
   const missingN=seatsN().filter(s=>!s).length;
   $('#lact').innerHTML=`<button class="go" data-a="start" ${missingN?'disabled':''}>${missingN?`Waiting for ${missingN} more player${missingN>1?'s':''}`:'Start game'}</button>${missingN?'<button class="btn" data-a="fill">Fill empty seats with computer players</button>':''}`;
-  $('#lhost').textContent=host?'The game runs on this phone. Keep this page open with the screen on until the game ends.':'';
+  $('#lhost').textContent=host?'The game runs on this phone, so friends can only join and play while this page is on your screen. After you send the invite, come straight back here.':'';
 }
 function slotHTML(i,ms,host){
   const s=V.seats[i],label=`Seat ${i+1}`;
@@ -902,6 +945,9 @@ document.addEventListener('click',e=>{
     goHome(role==='host');
   }
   else if(a==='share')shareInvite();
+  else if(a==='joininv'){setName($('#invName').value);joinTable(hashCode());}
+  else if(a==='nohash'){setHash('');render();}
+  else if(a==='retry'){if(role==='client'){lastErr='';connStart=Date.now();net=V?'lost':'connecting';render();connectHost();}}
   else if(a==='sit')send('sit',{s});
   else if(a==='stand')send('stand');
   else if(a==='bot')send('bot',{s});
@@ -922,7 +968,7 @@ document.addEventListener('click',e=>{
   else if(a==='sub')send('sub',{s});
   else if(a==='back'){ui.sheet=null;send('back',{s});}
 });
-for(const id of ['#nameIn','#lname']){
+for(const id of ['#nameIn','#lname','#invName']){
   $(id).addEventListener('change',e=>setName(e.target.value));
   $(id).addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();});
 }
@@ -948,9 +994,10 @@ document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState!=='visible'||!role)return;
   keepAwake();
   if(role==='client'&&net!=='online')connectHost();
-  if(role==='host'&&peer&&peer.disconnected&&!peer.destroyed){try{peer.reconnect();}catch(e){}}
+  if(role==='host')fixHostPeer();
 });
 window.addEventListener('beforeunload',e=>{if(role==='host'&&V&&V.status==='playing'){e.preventDefault();e.returnValue='';}});
+setInterval(()=>{if(role==='host'&&net!=='online')fixHostPeer();},4000);
 setInterval(()=>{
   if(role!=='host'||!T)return;
   const sig=T.seats.map(s=>s&&s.pid?onlineP(s.pid):1).join('')+'|'+[...conns.keys()].filter(p=>onlineP(p)).length;
