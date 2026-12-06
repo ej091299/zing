@@ -350,13 +350,25 @@ function newRound(g){
   g.round++;g.dealer=(g.dealer+1)%g.n;
   const d=shuffle(),pile=[];
   for(let i=0;i<4;i++)pile.push(d.pop());
-  Object.assign(g,{pile,down:3,deck:d,dealerCard:d[0],hands:Array.from({length:g.n},()=>[]),captured:[[],[]],zings:[0,0],lastCap:null,peek:null,
-    pub:[pile[3],d[0]],deal:0,deals:48/(4*g.n),lastPlay:null,lastTake:null,endPile:null,phase:'play',result:null,ev:{k:'start'}});
+  // a jack turned up on the starting pile goes to the bottom of the deck, joining the dealer's shown last cards
+  let moved=0;
+  while(rk(pile[3])==='J'){d.unshift(pile.pop());pile.push(d.pop());moved++;}
+  // the bottom card is shown for the dealer's last hand; while the shown card is a jack, show the next one too
+  const shown=[d[0]];
+  while(rk(shown[shown.length-1])==='J'&&shown.length<4)shown.push(d[shown.length]);
+  Object.assign(g,{pile,down:3,deck:d,dealerCards:shown,hands:Array.from({length:g.n},()=>[]),captured:[[],[]],zings:[0,0],lastCap:null,peek:null,
+    pub:[pile[3],...shown],deal:0,deals:48/(4*g.n),lastPlay:null,lastTake:null,endPile:null,phase:'play',result:null,ev:{k:'start',moved}});
   dealHands(g);g.turn=(g.dealer+1)%g.n;
 }
 function dealHands(g){
   g.deal++;
-  for(let k=0;k<4;k++)for(let i=1;i<=g.n;i++)g.hands[(g.dealer+i)%g.n].push(g.deck.pop());
+  const reserved=g.deck.length===4*g.n?g.deck.splice(0,g.dealerCards.length):[];
+  for(let k=0;k<4;k++)for(let i=1;i<=g.n;i++){
+    const s=(g.dealer+i)%g.n;
+    if(s===g.dealer&&k>=4-reserved.length)continue;
+    g.hands[s].push(g.deck.pop());
+  }
+  g.hands[g.dealer].push(...reserved);
   g.hands.forEach(h=>h.sort((a,b)=>RANKS.indexOf(rk(a))-RANKS.indexOf(rk(b))||SUITS.indexOf(su(a))-SUITS.indexOf(su(b))));
 }
 const remaining=g=>g.deck.length+g.hands.reduce((a,h)=>a+h.length,0);
@@ -429,7 +441,7 @@ function choose(g,seat){
   h.forEach(c=>K.add(c));
   if(g.peek&&g.peek.team===team)g.peek.cards.forEach(c=>K.add(c));
   const U=52-K.size,nx=(seat+1)%g.n,nh=g.hands[nx].length||(g.deck.length?4:0);
-  const sure=g.hands[nx].includes(g.dealerCard)?rk(g.dealerCard):null;
+  const sure=new Set(g.dealerCards.filter(c=>g.hands[nx].includes(c)).map(rk));
   const unk=r=>SUITS.filter(s=>!K.has(r+s)).length;
   const pHas=k=>{if(nh<=0||U<=0||k<=0)return 0;let q=1;for(let i=0;i<nh;i++)q*=Math.max(0,U-k-i)/(U-i);return 1-q;};
   const pileVal=pile.reduce((a,c,i)=>a+(i>=g.down?val(c):.45),0)+pile.length*.18;
@@ -442,10 +454,10 @@ function choose(g,seat){
       v=pileVal+val(c)+.8+(t===2?10:0);
       if(rk(c)==='J'&&rk(top)!=='J'){v-=lateJ?0:1.8;if(pile.length===1&&pileVal<.7)v-=1;}
     }else{
-      const pr=sure===rk(c)?1:pHas(unk(rk(c)));
+      const pr=sure.has(rk(c))?1:pHas(unk(rk(c)));
       if(!pile.length)v=-(pr*(10+val(c)+.4))-val(c)*.3;
       else{
-        const pj=nextLast?0:(sure==='J'?1:pHas(unk('J')));
+        const pj=nextLast?0:(sure.has('J')?1:pHas(unk('J')));
         v=-((1-(1-pr)*(1-pj))*(pileVal+val(c)+.18))-val(c)*.35;
       }
       if(rk(c)==='J')v-=3;
@@ -534,7 +546,7 @@ function viewFor(pid){
   const g=T.game;
   if(g){
     v.game={n:g.n,round:g.round,dealer:g.dealer,turn:g.turn,scores:g.scores,winner:g.winner,phase:g.phase,deal:g.deal,deals:g.deals,
-      pile:hide(g.pile,g.down),down:g.down,deckN:g.deck.length,dealerCard:g.dealerCard,dHolds:g.hands[g.dealer].includes(g.dealerCard),
+      pile:hide(g.pile,g.down),down:g.down,deckN:g.deck.length,dealerCards:g.dealerCards.filter(c=>g.deck.includes(c)||g.hands[g.dealer].includes(c)),dHolds:g.dealerCards.some(c=>g.hands[g.dealer].includes(c)),
       handN:g.hands.map(h=>h.length),hand:seat>=0?g.hands[seat]:null,capN:g.captured.map(c=>c.length),zings:g.zings,
       peek:g.peek?(g.peek.team===myTeam?g.peek:{team:g.peek.team,cards:[]}):null,pub:g.pub,lastPlay:g.lastPlay,
       lastTake:g.lastTake&&{...g.lastTake,cards:hide(g.lastTake.cards,g.lastTake.down)},
@@ -817,7 +829,13 @@ function sheetName(){
 function evText(g){
   const e=g.ev;
   if(!e)return '';
-  if(e.k==='start')return g.round===1?'Game on. Match the top card to take the pile. Jacks take it any time.':`Round ${g.round}. ${nm(g.dealer)} dealt.`;
+  if(e.k==='start'){
+    const dn=g.dealer===mySeat()?'your':seatName(g.dealer)+'’s',dcs=g.dealerCards||[];
+    let t=g.round===1?'Game on. Match the top card to take the pile. Jacks take it any time.':`Round ${g.round}. ${nm(g.dealer)} dealt.`;
+    if(e.moved)t+=` A jack turned up on the table, so it goes to ${dn} last cards.`;
+    if(dcs.length>1)t+=` Shown for ${dn} last hand: ${dcs.map(lbl).join(', ')}.`;
+    return t;
+  }
   const ms=mySeat(),w=nm(e.seat),you=e.seat===ms;
   let t;
   if(e.zing)t=`Zing! ${w} matched the lone ${lbl(e.top)}. +10 for ${TL(e.seat%2)}.`;
@@ -847,7 +865,8 @@ function renderGame(){
     el.innerHTML=`<div class="nm"><span class="n">${esc(i===ms?'You':s.name)}</span>${s.bot?'<span class="bt">bot</span>':s.on===false?'<span class="bt">away</span>':''}${g.dealer===i?'<span class="dl" title="Dealer">D</span>':''}</div><div class="backs">${'<div class="card back"></div>'.repeat(g.handN[i])||'<div class="none">no cards</div>'}</div>`;
   }
   let dl=`<div class="deck">${g.deckN?'<div class="card back"></div>':'<div class="dslot"></div>'}<span><b>${g.deckN}</b> in deck</span></div>`;
-  if(g.deckN||g.dHolds)dl+=`<div class="dcard">${mini(g.dealerCard)}<span>${g.dealer===ms?'Your':esc(seatName(g.dealer))+'’s'} last card${g.dHolds?', in hand':''}</span></div>`;
+  const dcs=g.dealerCards||[];
+  if(dcs.length)dl+=`<div class="dcard">${dcs.map(mini).join('')}<span>${g.dealer===ms?'Your':esc(seatName(g.dealer))+'’s'} last card${dcs.length>1?'s':''}${g.dHolds?', in hand':''}</span></div>`;
   if(g.peek&&g.peek.team===myTeam&&g.peek.cards.length&&g.phase==='play')dl+='<button class="chip" data-a="peek">First pile</button>';
   $('#deckline').innerHTML=dl;
 
@@ -901,7 +920,8 @@ function renderGame(){
 const SHEETS={
   rules:()=>`<h2>How to play</h2><ul>
     <li>One 52-card deck. Play 2 players, or 4 in two teams with partners sitting opposite.</li>
-    <li>Four cards go to the middle with only the top one face up. The bottom card of the deck is shown to everyone: it is the dealer’s last card of the round.</li>
+    <li>Four cards go to the middle with only the top one face up. If that card is a jack, it goes to the dealer’s last cards and another card is turned up.</li>
+    <li>The bottom card of the deck is shown to everyone: the dealer gets it in the last hand. If a shown card is a jack, the next card is shown too, and the dealer gets all the shown cards.</li>
     <li>Everyone gets 4 cards. When all hands are empty, deal 4 more, until the deck is gone.</li>
     <li>On your turn play one card. If it matches the rank of the top card, your team takes the pile. Jacks are wild and take any pile, except a jack played as the very last card of the round, which just sits on top.</li>
     <li>The team that takes the first pile may look through it, face-down cards included.</li>
